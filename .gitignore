@@ -1,0 +1,6 @@
+target/
+*.jar
+dependency-reduced-pom.xml
+.env
+.idea/
+*.iml
