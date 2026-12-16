@@ -1,5 +1,8 @@
 # javahook
 
+[![CI](https://github.com/dtsar8/hookrelay-java/actions/workflows/ci.yml/badge.svg)](https://github.com/dtsar8/hookrelay-java/actions/workflows/ci.yml)
+
+
 > Self-hosted webhook delivery service. One Java jar + Postgres. Retries, DLQ, HMAC signatures, real-time dashboard.
 
 The Java port of the `rusthook` tech spec: the same feature set, reimplemented with the JDK 21
