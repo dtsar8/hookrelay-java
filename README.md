@@ -5,22 +5,22 @@
 The Java port of the `rusthook` tech spec: the same feature set, reimplemented with the JDK 21
 HTTP client, Javalin 6 (embedded Jetty), and plain JDBC — no framework magic, so every moving part
 (SQL included) is visible in the code. Target size per spec: ≤ 3000 lines of production code —
-the Java production sources are ~2260 lines (tests excluded), the schema is 87 lines of SQL;
-read it in one sitting, then check the migrations.
+the Java production sources are ~2260 lines (tests excluded), the schema is 87 lines of SQL.
+The sources are readable in one sitting; migrations are documented separately below.
 
 ## Quick start
 
 ```bash
 docker compose up --build
 # app: http://localhost:8080 (dashboard at /, API below, metrics at /metrics)
-# if 8080 is taken on your machine:  APP_PORT=38080 docker compose up --build
+# if port 8080 is occupied:  APP_PORT=38080 docker compose up --build
 ```
 
-That starts Postgres 16 and the app. The compose file sets `ALLOW_PRIVATE_URLS=true` so you can
-point webhooks at a receiver on your own machine/network during development — **remove it in
-production** (see Security). Thanks to `host.docker.internal:host-gateway` in the compose file, a
-receiver running on the host is reachable from the app container as
-`http://host.docker.internal:<port>/hook`.
+Postgres 16 and the app are started by that command. `ALLOW_PRIVATE_URLS=true` is set in the
+compose file, which permits webhooks to be pointed at a receiver on a local machine or network
+during development — **remove it in production** (see Security). With
+`host.docker.internal:host-gateway` in the compose file, a receiver running on the host is
+reachable from the app container as `http://host.docker.internal:<port>/hook`.
 
 Without Docker (needs JDK 21+ and a Postgres):
 
@@ -36,19 +36,19 @@ Migrations (`src/main/resources/db/migration/V1__init.sql`) are applied automati
 
 ## Usage
 
-Register an endpoint (your receiver URL + a shared secret):
+Endpoint registration (receiver URL + a shared secret):
 
 ```bash
 curl -X POST localhost:8080/endpoints -H 'Content-Type: application/json' -d '{
   "url": "https://example.com/webhooks",
-  "secret": "whsec_your_shared_secret",
+  "secret": "whsec_shared_secret_example",
   "rate_limit_per_min": 600
 }'
 # 201 {"id":"...","url":"...","active":true,...}   (the secret is never returned afterwards;
-# if you omit "secret", one is generated and returned exactly once)
+# if "secret" is omitted, a secret is generated and returned exactly once)
 ```
 
-Send an event. It fans out to `endpoint_id` if given, otherwise to **all active endpoints**:
+Event submission. An event is fanned out to `endpoint_id` if given, otherwise to **all active endpoints**:
 
 ```bash
 curl -X POST localhost:8080/events -H 'Content-Type: application/json' -d '{
