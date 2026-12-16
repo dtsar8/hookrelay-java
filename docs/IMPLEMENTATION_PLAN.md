@@ -1,27 +1,21 @@
-# План реализации: от идеи до полного кода, по коммитам
+# Implementation plan: from idea to complete code, commit by commit
 
-Цель: тестирование реализации алгоритма кодом на каждом промежуточном этапе.
-Каждый коммит ниже — собирающийся (`mvn compile`), а где появляются тесты — зелёный
-(`mvn test` релевантных классов). Сборка выполняется через Maven Wrapper (`./mvnw`);
-локальный репозиторий зависимостей при необходимости переопределяется параметром
-`-Dmaven.repo.local=<path>`.
+Goal: verify the algorithm implementation in code at each intermediate stage.
+Every commit below compiles (`mvn compile`), and once tests are added — passes (`mvn test` for the relevant classes). Build runs through the Maven Wrapper (`./mvnw`); the local dependency repository can be overridden with `-Dmaven.repo.local=<path>` if needed.
 
-| # | Коммит | Что добавляется | Промежуточная проверка |
-|---|--------|-----------------|------------------------|
-| 1 | `docs: идея проекта и план реализации` | README (идея), этот план, `.gitignore` | `git status` чист по трекаемым файлам; ссылок-битых нет |
-| 2 | `build: каркас Maven-проекта (pom, wrapper, Main-заглушка)` | `pom.xml`, `mvnw`/`.mvn`, минимальный `Main` | `./mvnw -B compile` — BUILD SUCCESS |
-| 3 | `core: конфигурация из env и доменная модель` | `Config`, `ApiException`, `domain/DeliveryStatus`, `domain/Model` | `./mvnw -B compile` |
-| 4 | `feat: чистые алгоритмы — retry, HMAC, SSRF, rate limit` | `worker/RetryPolicy`, `worker/RateLimiter`, `security/HmacSigner`, `security/SsrfGuard` | `./mvnw -B test -Dtest='RetryPolicyTest,HmacSignerTest,SsrfGuardTest,RateLimiterTest'` — 11 тестов |
-| 5 | `feat: слой БД — Hikari, миграции, репозитории` | `db/*`, `metrics/MetricsRegistry`, `resources/db/migration/V1__init.sql` | `./mvnw -B test` (unit из п.4) + компиляция SQL-слоя |
-| 6 | `feat: движок доставки — HTTP с HMAC и воркер-пул` | `worker/HttpDeliverer`, `worker/DeliveryWorker` | `./mvnw -B test` (unit) + компиляция воркера |
-| 7 | `feat: HTTP API (endpoints, events, DLQ, SSE, metrics) и реальный Main` | `App`, финальный `Main` (миграции → API → воркер, shutdown hook) | `./mvnw -B test` (unit) + компиляция API |
-| 8 | `test: интеграционный тест с реальным Postgres и dashboard` | `ApiIntegrationTest` (Testcontainers или `JAVAHOOK_TEST_DATABASE_URL`), `static/index.html` | `./mvnw -B test` — все 17 тестов: подпись, dedup, retry, DLQ+replay, SSE, health/metrics |
-| 9 | `deploy: Dockerfile и docker-compose (app + Postgres)` | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | `docker compose config -q` + `docker compose up --build` smoke (`/health`, доставка) |
-| 10 | `docs: финальный README (API, конфиг, безопасность, семантика DLQ)` | полный `README.md` | `git status` чист; `./mvnw -B test` финально зелёный |
-| 11 | `docs: обезличенная форма документации и комментариев` | README, этот план, комментарии кода — без персональных данных и локальных путей | `grep` по персональным маркерам пуст; `./mvnw -B test` зелёный |
-| 12 | `feat: DLQ auto-purge TTL (DLQ_RETENTION_DAYS)` | `Config.dlqRetentionDays`, `DlqRepository.purgeExpired`, вызов в poll воркера | интеграционный тест `dlqEntriesExpireByTtl`; `./mvnw -B test` — 18 тестов |
+| # | Commit | What is added | Intermediate check |
+|---|--------|---------------|--------------------|
+| 1 | `docs: project idea and implementation plan` | README (idea), this plan, `.gitignore` | `git status` clean on tracked files; no broken links |
+| 2 | `build: Maven project scaffold (pom, wrapper, Main stub)` | `pom.xml`, `mvnw`/`.mvn`, minimal `Main` | `./mvnw -B compile` — BUILD SUCCESS |
+| 3 | `core: env configuration and domain model` | `Config`, `ApiException`, `domain/DeliveryStatus`, `domain/Model` | `./mvnw -B compile` |
+| 4 | `feat: pure algorithms — retry, HMAC, SSRF, rate limit` | `worker/RetryPolicy`, `worker/RateLimiter`, `security/HmacSigner`, `security/SsrfGuard` | `./mvnw -B test -Dtest='RetryPolicyTest,HmacSignerTest,SsrfGuardTest,RateLimiterTest'` — 11 tests |
+| 5 | `feat: DB layer — Hikari, migrations, repositories` | `db/*`, `metrics/MetricsRegistry`, `resources/db/migration/V1__init.sql` | `./mvnw -B test` (unit from step 4) + SQL layer compiles |
+| 6 | `feat: delivery engine — HTTP with HMAC and worker pool` | `worker/HttpDeliverer`, `worker/DeliveryWorker` | `./mvnw -B test` (unit) + worker compiles |
+| 7 | `feat: HTTP API (endpoints, events, DLQ, SSE, metrics) and real Main` | `App`, final `Main` (migrations → API → worker, shutdown hook) | `./mvnw -B test` (unit) + API compiles |
+| 8 | `test: integration test against real Postgres and dashboard` | `ApiIntegrationTest` (Testcontainers or `JAVAHOOK_TEST_DATABASE_URL`), `static/index.html` | `./mvnw -B test` — all 17 tests: signature, dedup, retry, DLQ+replay, SSE, health/metrics |
+| 9 | `deploy: Dockerfile and docker-compose (app + Postgres)` | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | `docker compose config -q` + `docker compose up --build` smoke (`/health`, delivery) |
+| 10 | `docs: final README (API, config, security, DLQ semantics)` | complete `README.md` | `git status` clean; `./mvnw -B test` green |
+| 11 | `docs: anonymized documentation and code comments` | README, this plan, code comments — no personal data or local paths | `grep` for personal markers returns empty; `./mvnw -B test` green |
+| 12 | `feat: DLQ auto-purge TTL (DLQ_RETENTION_DAYS)` | `Config.dlqRetentionDays`, `DlqRepository.purgeExpired`, called in worker poll | integration test `dlqEntriesExpireByTtl`; `./mvnw -B test` — 18 tests |
 
-Решения, зафиксированные в ходе реализации (открытые вопросы из ТЗ): воркеров по умолчанию 10;
-очередь — Postgres `SKIP LOCKED`, без Redis; backoff глобально-конфигурируем,
-jitter ±20%, всего 7 попыток; replay = сброс доставки в `pending` с сохранением истории
-попыток; auth — опциональный общий Bearer-ключ; SSRF-защита включена по умолчанию.
+Decisions recorded during implementation (open questions from the spec): 10 workers by default; queue — Postgres `SKIP LOCKED`, no Redis; backoff globally configurable, jitter ±20%, 7 attempts total; replay = reset delivery to `pending` preserving attempt history; auth — optional shared Bearer key; SSRF guard enabled by default.
