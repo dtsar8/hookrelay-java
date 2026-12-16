@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: mvn test (Testcontainers spins up its own Postgres via Docker)
+        run: ./mvnw test -B
+
+      - name: Docker compose smoke (build, boot, /health)
+        run: |
+          docker compose up -d --build
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:${APP_PORT:-8080}/health; then ok=1; break; fi
+            sleep 2
+          done
+          if [ -z "$ok" ]; then
+            echo "--- app logs ---"
+            docker compose logs app || true
+            docker compose down -v || true
+            exit 1
+          fi
+          docker compose down -v
