@@ -144,7 +144,9 @@ and claim batch; excess work simply stays `pending` in Postgres.
 endpoint, reason, attempt count) appears in `GET /dlq`. *Replay* marks the entry replayed and
 resets the delivery to `pending` with `attempt_count = 0` — attempts are appended to the same
 delivery history. *Purge* (`DELETE /dlq/{id}`) removes the entry and cancels the delivery.
-There is no automatic TTL purge yet (roadmap below).
+Open entries also expire automatically: with `DLQ_RETENTION_DAYS=N` (default `0` = disabled) the
+worker's poll loop deletes entries older than N days and cancels their deliveries; replayed
+entries are retained as history.
 
 ## API summary
 
@@ -180,6 +182,7 @@ Errors are JSON: `{"error":"<code>","message":"..."}` with 400/401/404/409/413/4
 | `MAX_PAYLOAD_BYTES` | `1048576` | max event payload size (413 beyond) |
 | `RETRY_SCHEDULE_SECONDS` | `5,300,1800,7200,18000,36000` | retry backoff schedule |
 | `IN_FLIGHT_TIMEOUT_MINUTES` | `5` | rescue stranded in-flight deliveries after this |
+| `DLQ_RETENTION_DAYS` | `0` | auto-purge open DLQ entries older than N days (`0` = disabled) |
 | `API_KEY` | _(unset)_ | if set, require `Authorization: Bearer <key>` on all API routes except `/`, `/health`, `/metrics` |
 | `ALLOW_PRIVATE_URLS` | `false` | **dev only**: allow delivery to loopback/private/reserved IPs |
 
@@ -277,7 +280,7 @@ JAVAHOOK_TEST_DATABASE_USER=... JAVAHOOK_TEST_DATABASE_PASSWORD=... \
 | Real-time dashboard | (tagline) | ✅ minimal dashboard at `/` |
 | Multi-tenant API keys | v2 | ❌ (single optional `API_KEY` instead) |
 | gRPC streaming API | v2 | ❌ |
-| DLQ auto-purge TTL | open question | ❌ manual purge only |
+| DLQ auto-purge TTL | open question | ✅ `DLQ_RETENTION_DAYS` (opt-in, default off) |
 
 Answers to the spec's open questions, as decided here: workers default **10** (configurable);
 queue = Postgres `SKIP LOCKED`, not Redis; retry schedule is **global-configurable**, jitter ±20%,

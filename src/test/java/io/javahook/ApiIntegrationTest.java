@@ -77,7 +77,8 @@ class ApiIntegrationTest {
                 .withPort(0)
                 .withAllowPrivateUrls(true)
                 .withPollIntervalMs(100)
-                .withRetrySchedule(List.of(Duration.ofMillis(150), Duration.ofMillis(300)));
+                .withRetrySchedule(List.of(Duration.ofMillis(150), Duration.ofMillis(300)))
+                .withDlqRetentionDays(1);
         database = new Database(config);
         new MigrationRunner(database).migrate();
         app = new App(config, database);
@@ -234,6 +235,42 @@ class ApiIntegrationTest {
         waitFor("delivered after replay", () -> deliveryStatus(eventId).equals("delivered"));
         // 3 failed attempts + 1 successful replay attempt.
         assertEquals(4, getJson("/events/" + eventId + "/attempts").size());
+    }
+
+    @Test
+    void dlqEntriesExpireByTtl() throws Exception {
+        String endpointId = createEndpoint();
+        fallbackStatus = 500;
+        JsonNode created = postJson("/events",
+                "{\"type\":\"ttl.demo\",\"payload\":{\"x\":3},\"endpoint_id\":\"" + endpointId + "\"}");
+        String eventId = created.get("id").asText();
+
+        waitFor("dlq entry present", () -> dlqEntryFor(eventId) != null);
+        assertEquals("dlq", deliveryStatus(eventId));
+
+        // Age the entry artificially; the worker's TTL purge (retention = 1 day in tests)
+        // must remove it and cancel the delivery without any manual DELETE.
+        database.transact(conn -> {
+            try (var ps = conn.prepareStatement(
+                    "UPDATE dlq SET created_at = now() - interval '3 days' WHERE event_id = ?")) {
+                ps.setObject(1, UUID.fromString(eventId));
+                ps.executeUpdate();
+            }
+            return null;
+        });
+
+        waitFor("dlq entry purged by ttl", () -> dlqEntryFor(eventId) == null);
+        assertEquals("cancelled", deliveryStatus(eventId));
+    }
+
+    private String dlqEntryFor(String eventId) {
+        try {
+            JsonNode dlq = getJson("/dlq?limit=100");
+            for (JsonNode e : dlq) if (eventId.equals(e.get("event_id").asText())) return e.get("id").asText();
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Test

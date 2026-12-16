@@ -122,6 +122,39 @@ public final class DlqRepository {
         });
     }
 
+    /**
+     * TTL purge: deletes open DLQ entries created before {@code cutoff} and cancels
+     * their deliveries. Replayed entries are retained as history. Returns purged count.
+     */
+    public int purgeExpired(java.time.Instant cutoff) {
+        return database.transact(conn -> {
+            java.util.List<UUID> entryIds = new java.util.ArrayList<>();
+            java.util.List<UUID> deliveryIds = new java.util.ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT id, delivery_id FROM dlq WHERE replayed_at IS NULL AND created_at < ? LIMIT 1000")) {
+                ps.setTimestamp(1, java.sql.Timestamp.from(cutoff));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        entryIds.add(RowMappers.uuid(rs, "id"));
+                        deliveryIds.add(RowMappers.uuid(rs, "delivery_id"));
+                    }
+                }
+            }
+            if (entryIds.isEmpty()) return 0;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "DELETE FROM dlq WHERE id = ANY(?)")) {
+                ps.setObject(1, entryIds.toArray(new UUID[0]));
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE deliveries SET status = 'cancelled', updated_at = now() WHERE id = ANY(?)")) {
+                ps.setObject(1, deliveryIds.toArray(new UUID[0]));
+                ps.executeUpdate();
+            }
+            return entryIds.size();
+        });
+    }
+
     public long openCount() {
         return database.transact(conn -> {
             try (PreparedStatement ps = conn.prepareStatement(

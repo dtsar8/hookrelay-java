@@ -2,6 +2,7 @@ package io.javahook.worker;
 
 import io.javahook.Config;
 import io.javahook.db.DeliveryRepository;
+import io.javahook.db.DlqRepository;
 import io.javahook.db.EndpointRepository;
 import io.javahook.db.EventRepository;
 import io.javahook.domain.Model;
@@ -31,6 +32,7 @@ public final class DeliveryWorker implements AutoCloseable {
     private final EventRepository events;
     private final EndpointRepository endpoints;
     private final DeliveryRepository deliveries;
+    private final DlqRepository dlq;
     private final HttpDeliverer http;
     private final RetryPolicy retryPolicy;
     private final RateLimiter rateLimiter;
@@ -40,13 +42,14 @@ public final class DeliveryWorker implements AutoCloseable {
     private final ScheduledExecutorService scheduler;
 
     public DeliveryWorker(Config config, EventRepository events, EndpointRepository endpoints,
-                          DeliveryRepository deliveries,
+                          DeliveryRepository deliveries, DlqRepository dlq,
                           HttpDeliverer http, RetryPolicy retryPolicy,
                           RateLimiter rateLimiter, MetricsRegistry metrics) {
         this.config = config;
         this.events = events;
         this.endpoints = endpoints;
         this.deliveries = deliveries;
+        this.dlq = dlq;
         this.http = http;
         this.retryPolicy = retryPolicy;
         this.rateLimiter = rateLimiter;
@@ -79,6 +82,10 @@ public final class DeliveryWorker implements AutoCloseable {
     }
 
     void poll() {
+        if (config.dlqRetentionDays() > 0) {
+            int purged = dlq.purgeExpired(Instant.now().minus(java.time.Duration.ofDays(config.dlqRetentionDays())));
+            if (purged > 0) log.info("purged {} expired DLQ entries (retention {}d)", purged, config.dlqRetentionDays());
+        }
         int rescued = deliveries.reclaimStuck(Instant.now().minus(config.inFlightTimeout()));
         if (rescued > 0) log.info("reclaimed {} stranded in-flight deliveries", rescued);
 

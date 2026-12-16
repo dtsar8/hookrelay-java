@@ -19,6 +19,7 @@
 | 9 | `deploy: Dockerfile и docker-compose (app + Postgres)` | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | `docker compose config -q` + `docker compose up --build` smoke (`/health`, доставка) |
 | 10 | `docs: финальный README (API, конфиг, безопасность, семантика DLQ)` | полный `README.md` | `git status` чист; `./mvnw -B test` финально зелёный |
 | 11 | `docs: обезличенная форма документации и комментариев` | README, этот план, комментарии кода — без персональных данных и локальных путей | `grep` по персональным маркерам пуст; `./mvnw -B test` зелёный |
+| 12 | `feat: DLQ auto-purge TTL (DLQ_RETENTION_DAYS)` | `Config.dlqRetentionDays`, `DlqRepository.purgeExpired`, вызов в poll воркера | интеграционный тест `dlqEntriesExpireByTtl`; `./mvnw -B test` — 18 тестов |
 
 Решения, зафиксированные в ходе реализации (открытые вопросы из ТЗ): воркеров по умолчанию 10;
 очередь — Postgres `SKIP LOCKED`, без Redis; backoff глобально-конфигурируем,

@@ -63,7 +63,7 @@ public final class App implements AutoCloseable {
         this.deliveries = new DeliveryRepository(database);
         this.attempts = new AttemptRepository(database);
         this.dlq = new DlqRepository(database);
-        this.worker = new DeliveryWorker(config, events, endpoints, deliveries,
+        this.worker = new DeliveryWorker(config, events, endpoints, deliveries, dlq,
                 new HttpDeliverer(config), new RetryPolicy(config.retrySchedule()),
                 new RateLimiter(), metrics);
         this.dashboardHtml = loadDashboard();
