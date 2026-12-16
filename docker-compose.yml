@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: javahook
+      POSTGRES_USER: javahook
+      POSTGRES_PASSWORD: javahook
+    volumes:
+      - javahook-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U javahook -d javahook"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # JDBC URL by default; a postgres:// URL is also accepted and converted at startup.
+      DATABASE_URL: jdbc:postgresql://db:5432/javahook
+      DATABASE_USER: javahook
+      DATABASE_PASSWORD: javahook
+      PORT: "8080"
+      # Demo convenience only: allows delivery to loopback/private receivers (e.g. a test
+      # receiver on the host network). Remove in production to keep SSRF protection on.
+      ALLOW_PRIVATE_URLS: "true"
+      # API_KEY: set to require "Authorization: Bearer <key>" on all API routes.
+    extra_hosts:
+      # Lets the app deliver to a receiver running on the host (http://host.docker.internal:<port>/hook)
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  javahook-pgdata:
