@@ -26,7 +26,7 @@ services:
       PORT: "8080"
       # Demo convenience only: allows delivery to loopback/private receivers (e.g. a test
       # receiver on the host network). Remove in production to keep SSRF protection on.
-      ALLOW_PRIVATE_URLS: "true"
+      ALLOW_PRIVATE_URLS: "${ALLOW_PRIVATE_URLS:-false}"
       # API_KEY: set to require "Authorization: Bearer <key>" on all API routes.
     extra_hosts:
       # Lets the app deliver to a receiver running on the host (http://host.docker.internal:<port>/hook)
