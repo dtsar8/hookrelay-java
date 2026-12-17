@@ -25,6 +25,10 @@ during development — **remove it in production** (see Security). With
 `host.docker.internal:host-gateway` in the compose file, a receiver running on the host is
 reachable from the app container as `http://host.docker.internal:<port>/hook`.
 
+> **Note:** other hookrelay implementations use `ALLOW_PRIVATE_ENDPOINTS=1`; Java uses
+> `ALLOW_PRIVATE_URLS=true`. See [docs/impl-quirks.md](../hookrelay/docs/impl-quirks.md) in the
+> meta-repo for a full cross-implementation quirks reference.
+
 Without Docker (needs JDK 21+ and a Postgres):
 
 ```bash
